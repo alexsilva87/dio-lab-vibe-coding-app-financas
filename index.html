@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conversa Financeira</title>
+<meta name="claude:search" content="App de finanças pessoais em que você registra gastos e receitas conversando em um chat; também funciona fora do Claude, salvando no navegador. A IA entende frases como gastei 45 no mercado, mostra um cartão para confirmar e classifica em categorias. Tem metas de economia com barra de progresso, limites mensais de gastos por categoria com alertas, painel mensal com saldo e um extrato com edição e exclusão. Visual em azul e verde, pensado para o celular, como um controle de gastos ou orçamento pessoal por chat.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef3f7,#0b141e);--card:light-dark(#fff,#142030);--ink:light-dark(#0f1f2e,#e6edf4);--mut:light-dark(#55677a,#97a7b8);--line:light-dark(#d6e0ea,#243447);--blue:light-dark(#1d4f8c,#6ba6e8);--deep:light-dark(#1d4f8c,#133a66);--gbtn:#15805a;--green:light-dark(#15805a,#52c79a);--red:light-dark(#b3412d,#f08f78);--amber:light-dark(#b0700f,#e8b04f);--soft:light-dark(#e2ecf6,#1c2e44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip;padding-bottom:84px}
+button,input,select{font:inherit;font-size:16px}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:0;padding:0 16px;font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px}
+.nota{font-size:13px;color:var(--mut);text-align:center;margin:28px 0 8px}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--deep);color:#fff;padding:20px 0 22px}
+header h1{margin:0;font-size:clamp(32px,8vw,44px);line-height:1.05;font-weight:700;letter-spacing:-.01em}
+header p{margin:6px 0 0;opacity:.88}
+#status{background:var(--soft);color:var(--ink);font-size:15px;padding:10px 0;border-bottom:1px solid var(--line)}
+</style>
+<header><div class="wrap"><h1>Conversa Financeira</h1><p id="ola">Olá! Conte o que você gastou ou recebeu.</p></div></header>
+<div id="status" role="status" hidden><div class="wrap" id="statusTxt"></div></div>
+
+<main class="wrap">
+
+<style>
+#msgs{display:flex;flex-direction:column;gap:10px;padding:18px 0 8px}
+.b{margin:0;max-width:86%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.b.u{align-self:flex-end;background:var(--deep);color:#fff;border-bottom-right-radius:6px}
+.b.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.b.alerta{border-left:5px solid var(--amber)}
+.b.typing{color:var(--mut)}
+.welcome{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.welcome h2{margin:0 0 6px;font-size:24px;line-height:1.15}
+.welcome p{margin:0 0 14px;color:var(--mut)}
+.welcome p.sub{margin:16px 0 8px;font-size:14px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{background:var(--soft);color:var(--ink);border-radius:999px;font-weight:500;font-size:15px}
+.conf{align-self:flex-start;width:min(100%,380px);background:var(--card);border:1px solid var(--line);border-top:5px solid var(--red);border-radius:16px;padding:14px 16px}
+.conf.receita,.conf.meta,.conf.aporte{border-top-color:var(--green)}
+.conf.limite{border-top-color:var(--blue)}
+.conf .k{margin:0;font-size:14px;color:var(--mut);font-weight:600}
+.conf .v{margin:0 0 10px;font-size:32px;font-weight:700;line-height:1.1}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+dt{color:var(--mut)}dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pri{background:var(--gbtn);color:#fff}
+.sec{background:var(--soft);color:var(--ink)}
+.lnk{background:none;color:var(--mut);text-decoration:underline;font-weight:500;padding:0 8px}
+.stt{margin:10px 0 0;font-weight:600;color:var(--green)}
+.stt.x{color:var(--mut)}
+.comp{position:sticky;bottom:72px;display:flex;gap:8px;padding:10px 0 12px;background:var(--bg)}
+.comp input{flex:1;min-height:50px;border-radius:25px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 18px}
+.ico{width:50px;min-height:50px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--gbtn);color:#fff;flex:none}
+#mic{background:var(--soft);color:var(--ink)}#mic.on{background:var(--red);color:#fff}
+#modo{font-size:13px;color:var(--mut);margin:0 0 4px}
+</style>
+<section id="v-chat" aria-label="Chat">
+  <div id="msgs" aria-live="polite"></div>
+  <p id="modo" hidden>Modo simples: a IA não está disponível agora, então uso regras básicas para entender as frases.</p>
+  <form class="comp" id="comp" autocomplete="off">
+    <button type="button" class="ico" id="mic" aria-label="Falar o lançamento" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <input id="inp" type="text" placeholder="Ex.: gastei 45 no mercado" aria-label="Escreva um gasto, receita ou meta" enterkeyhint="send">
+    <button class="ico" id="env" aria-label="Enviar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </form>
+</section>
+
+<style>
+.mes{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 8px}
+.mes button{background:var(--card);border:1px solid var(--line);color:var(--ink);width:44px;padding:0;font-size:20px}
+.mes strong{font-size:18px}
+h2.tit{font-size:clamp(24px,6vw,32px);line-height:1.12;margin:6px 0 16px}
+.tot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tot div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.tot span{display:block;font-size:14px;color:var(--mut)}
+.tot b{font-size:clamp(18px,5vw,24px);overflow-wrap:anywhere}
+.tot .saldo{grid-column:1/-1;background:var(--deep);border-color:var(--deep);color:#fff;padding:16px}
+.tot .saldo span{color:#fff;opacity:.85}.tot .saldo b{font-size:clamp(30px,9vw,44px);line-height:1.1}
+.tot .saldo small{display:block;margin-top:4px;opacity:.9;font-size:14px}
+.rec b{color:var(--green)}.desp b{color:var(--red)}
+h3{font-size:19px;margin:26px 0 6px}
+.bar{display:grid;gap:5px;margin:14px 0}
+.bar .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.bar .top em{font-style:normal;color:var(--mut)}
+.track{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--blue);border-radius:7px}
+.track i.ok{background:var(--green)}.track i.quase{background:var(--amber)}.track i.passou{background:var(--red)}
+.lim{font-size:14px;color:var(--mut)}.lim.quase{color:var(--amber);font-weight:600}.lim.passou{color:var(--red);font-weight:600}
+.vazio{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:18px;color:var(--mut);text-align:center}
+.vazio button{margin-top:10px;background:var(--gbtn);color:#fff}
+</style>
+<section id="v-painel" aria-label="Painel" hidden>
+  <div class="mes"><button type="button" data-d="-1" aria-label="Mês anterior">‹</button><strong class="mesTxt"></strong><button type="button" data-d="1" aria-label="Próximo mês">›</button></div>
+  <h2 class="tit" id="pTit"></h2>
+  <div class="tot">
+    <div class="saldo"><span>Saldo do mês</span><b id="tSaldo">R$ 0,00</b><small id="tGuard" hidden></small></div>
+    <div class="rec"><span>Receitas</span><b id="tRec">R$ 0,00</b></div>
+    <div class="desp"><span>Despesas</span><b id="tDesp">R$ 0,00</b></div>
+  </div>
+  <h3>Gastos por categoria</h3>
+  <div id="bars"></div>
+  <p class="nota">Este app ajuda a organizar suas finanças e não oferece recomendação de investimentos.</p>
+</section>
+
+<style>
+.topo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:26px 0 6px}
+.topo h3{margin:0}
+.meta{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:10px 0}
+.meta h4{margin:0;font-size:20px;overflow-wrap:anywhere}
+.meta .num{margin:2px 0 10px;font-size:15px;color:var(--mut)}
+.meta .num b{font-size:22px;color:var(--ink)}
+.meta .info{margin:8px 0 0;font-size:15px}
+.meta .info.done{color:var(--green);font-weight:700}
+.limrow{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0}
+.limrow .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.limrow .top button{min-height:40px;background:var(--soft);color:var(--ink);font-weight:500;font-size:15px}
+.dica{margin-top:22px;background:var(--soft);border-radius:16px;padding:14px 16px}
+.dica p{margin:0 0 10px;font-size:15px}
+.dica .chips button{background:var(--card)}
+</style>
+<section id="v-metas" aria-label="Metas" hidden>
+  <h2 class="tit" id="mTit" style="margin-top:22px">Defina um objetivo e acompanhe cada passo</h2>
+  <div class="topo"><h3>Metas de economia</h3><button type="button" class="pri" id="novaMeta">Nova meta</button></div>
+  <div id="listaMetas"></div>
+  <div class="topo"><h3 id="limTit">Limites de gastos do mês</h3><button type="button" class="sec" id="novoLim">Definir limite</button></div>
+  <div id="listaLim"></div>
+  <div class="dica"><p>Você também pode pedir no chat, do seu jeito:</p><div class="chips" id="chipsMetas"></div></div>
+  <p class="nota">Este app ajuda a organizar suas finanças e não oferece recomendação de investimentos.</p>
+</section>
+
+<style>
+.filt{display:grid;gap:4px;margin:18px 0 6px}
+.filt label{font-size:14px;color:var(--mut)}
+select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px}
+.dia{margin:20px 0 8px;font-size:14px;color:var(--mut);font-weight:600}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+.item .d{font-weight:600;overflow-wrap:anywhere}
+.item .c{font-size:14px;color:var(--mut)}
+.item .val{grid-row:1;grid-column:2;font-weight:700;text-align:end;white-space:nowrap}
+.item .val.despesa{color:var(--red)}.item .val.receita{color:var(--green)}
+.ops{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ops button{background:var(--soft);color:var(--ink);font-size:15px;font-weight:500}
+</style>
+<section id="v-extrato" aria-label="Extrato" hidden>
+  <div class="mes"><button type="button" data-d="-1" aria-label="Mês anterior">‹</button><strong class="mesTxt"></strong><button type="button" data-d="1" aria-label="Próximo mês">›</button></div>
+  <div class="filt"><label for="fCat">Categoria</label><select id="fCat"><option value="">Todas as categorias</option></select></div>
+  <div id="lista"></div>
+  <p class="nota">Este app ajuda a organizar suas finanças e não oferece recomendação de investimentos.</p>
+</section>
+</main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:4px 8px calc(4px + env(safe-area-inset-bottom))}
+nav div{max-width:680px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav button{background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:500;min-height:60px;padding:0 4px}
+nav button[aria-current=page]{color:var(--blue);font-weight:700}
+dialog{border:0;border-radius:20px;padding:20px;width:min(92vw,420px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog h2{margin:0 0 6px;font-size:22px}
+dialog label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+dialog input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:0 12px}
+dialog select{background:var(--bg)}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
+.dacts .esq{margin-right:auto}
+.err{color:var(--red);font-size:14px;margin:8px 0 0;min-height:1em}
+.danger{background:var(--red);color:#fff}
+.hint{font-size:13px;color:var(--mut);margin:4px 0 0}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;max-width:90vw;z-index:9;font-size:15px}
+</style>
+<nav aria-label="Navegação"><div>
+  <button type="button" data-v="chat"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
+  <button type="button" data-v="painel"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Painel</button>
+  <button type="button" data-v="metas"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>Metas</button>
+  <button type="button" data-v="extrato"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Extrato</button>
+</div></nav>
+
+<dialog id="dEdit"><form id="fEdit" novalidate>
+  <h2 id="eTit">Corrigir lançamento</h2>
+  <div class="row2">
+    <div><label for="eTipo">Tipo</label><select id="eTipo"><option value="despesa">Despesa</option><option value="receita">Receita</option></select></div>
+    <div><label for="eValor">Valor (R$)</label><input id="eValor" inputmode="decimal" placeholder="0,00"></div>
+  </div>
+  <label for="eDesc">Descrição</label><input id="eDesc" maxlength="60">
+  <div class="row2">
+    <div><label for="eCat">Categoria</label><select id="eCat"></select></div>
+    <div><label for="eData">Data</label><input id="eData" type="date"></div>
+  </div>
+  <p class="err" id="eErr"></p>
+  <div class="dacts"><button type="button" class="sec" data-fecha>Cancelar</button><button class="pri" id="eOk">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dMeta"><form id="fMeta" novalidate>
+  <h2 id="mtTit">Nova meta</h2>
+  <label for="mNome">Para que você quer juntar dinheiro?</label><input id="mNome" maxlength="50" placeholder="Ex.: Viagem de férias">
+  <div class="row2">
+    <div><label for="mAlvo">Valor da meta (R$)</label><input id="mAlvo" inputmode="decimal" placeholder="0,00"></div>
+    <div><label for="mPrazo">Prazo (opcional)</label><input id="mPrazo" type="date"></div>
+  </div>
+  <div id="mGuardBox"><label for="mGuard">Já guardado (R$)</label><input id="mGuard" inputmode="decimal" placeholder="0,00"></div>
+  <p class="err" id="mErr"></p>
+  <div class="dacts"><button type="button" class="sec" data-fecha>Cancelar</button><button class="pri" id="mOk">Salvar meta</button></div>
+</form></dialog>
+
+<dialog id="dAporte"><form id="fAporte" novalidate>
+  <h2>Guardar dinheiro</h2>
+  <label for="aMeta">Meta</label><select id="aMeta"></select>
+  <div class="row2">
+    <div><label for="aValor">Valor (R$)</label><input id="aValor" inputmode="decimal" placeholder="0,00"></div>
+    <div><label for="aData">Data</label><input id="aData" type="date"></div>
+  </div>
+  <p class="err" id="aErr"></p>
+  <div class="dacts"><button type="button" class="sec" data-fecha>Cancelar</button><button class="pri" id="aOk">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dLim"><form id="fLim" novalidate>
+  <h2>Limite mensal de gastos</h2>
+  <label for="lCat">Categoria</label><select id="lCat"></select>
+  <label for="lValor">Gastar no máximo, por mês (R$)</label><input id="lValor" inputmode="decimal" placeholder="0,00">
+  <p class="hint">Vale para todos os meses. Aviso quando você passar de 80% e de 100%.</p>
+  <p class="err" id="lErr"></p>
+  <div class="dacts"><button type="button" class="lnk esq" id="lDel">Remover limite</button><button type="button" class="sec" data-fecha>Cancelar</button><button class="pri" id="lOk">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dDel">
+  <h2 id="delTit">Excluir?</h2>
+  <p id="delTxt"></p>
+  <div class="dacts"><button type="button" class="sec" data-fecha>Manter</button><button type="button" class="danger" id="delSim">Excluir</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const CATS=['Alimentação','Moradia','Transporte','Saúde','Educação','Lazer','Compras','Assinaturas','Renda','Outros'];
+const CATS_G=CATS.filter(c=>c!=='Renda');
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const EXEMPLOS=['gastei 45 no mercado','paguei 120 de luz ontem','recebi 2500 de salário','uber 18,90'];
+const EX_METAS=['quero juntar 3000 para uma viagem até julho','guardei 200 para a viagem','quero gastar no máximo 800 com alimentação','quanto falta para a minha meta?'];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const isoOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hoje=()=>isoOf(new Date());
+const somaDias=(iso,n)=>{const[y,m,d]=iso.split('-').map(Number);return isoOf(new Date(y,m-1,d+n))};
+const somaMes=(ym,n)=>{const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`};
+const brl=v=>(Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const brlIn=v=>(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const dBR=iso=>iso?String(iso).split('-').reverse().join('/'):'';
+const mesTxt=ym=>{const[y,m]=ym.split('-');const t=MESES[Number(m)-1]+' de '+y;return t[0].toUpperCase()+t.slice(1)};
+const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+const r2=v=>Math.round(v*100)/100;
+const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const num=s=>{if(typeof s==='number')return isFinite(s)?r2(s):NaN;s=String(s??'').trim().replace(/r\$\s*/i,'').replace(/\s/g,'');if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');s=s.replace(',','.');const v=parseFloat(s);return isFinite(v)?r2(v):NaN};
+const okData=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))&&!isNaN(new Date(s));
+const semAcento=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const slug=s=>semAcento(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'x';
+
+let st={msgs:[],ctx:[],view:'chat',mes:hoje().slice(0,7),filtro:'',draft:''};
+let tx=[],metas=[],limites={},col=null,colM=null,colL=null,uid=null,sample=null,dict=null,carregado=false,ocupado=false;
+let editAlvo=null,metaAlvo=null,delAlvo=null,ouvindo=false,base='';
+
+function status(t){$('status').hidden=!t;$('statusTxt').textContent=t||''}
+let tt;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)}
+for(const b of document.querySelectorAll('[data-fecha]'))b.addEventListener('click',()=>b.closest('dialog').close());
+
+/* ---------- navegação ---------- */
+const VIEWS=['chat','painel','metas','extrato'];
+function ir(v){
+  if(!VIEWS.includes(v))v='chat';
+  st.view=v;
+  for(const s of document.querySelectorAll('main > section'))s.hidden=s.id!=='v-'+v;
+  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-current',b.dataset.v===v?'page':'false');
+  if(v==='chat')rolar();
+}
+function rolar(){requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight))}
+for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{location.hash=b.dataset.v;ir(b.dataset.v);window.scrollTo(0,0);if(b.dataset.v==='chat')rolar()});
+addEventListener('hashchange',()=>ir(location.hash.slice(1)));
+for(const b of document.querySelectorAll('.mes button'))b.addEventListener('click',()=>{st.mes=somaMes(st.mes,Number(b.dataset.d));renderDados()});
+
+/* ---------- cálculos ---------- */
+const gastoCat=(cat,ym,semId)=>tx.filter(x=>x.tipo!=='receita'&&x.categoria===cat&&String(x.data||'').startsWith(ym)&&x.id!==semId).reduce((s,x)=>s+(Number(x.valor)||0),0);
+function nivel(g,l){const p=l>0?g/l:0;return p>=1?'passou':p>=.8?'quase':'ok'}
+function porMes(m){
+  if(!okData(m.prazo))return null;
+  const falta=Math.max(0,(Number(m.alvo)||0)-(Number(m.guardado)||0));if(!falta)return null;
+  const[y,mm]=hoje().split('-').map(Number),[py,pm]=m.prazo.split('-').map(Number);
+  const meses=Math.max(1,(py-y)*12+(pm-mm)+1);
+  return{meses,valor:r2(falta/meses)};
+}
+function acharMeta(nome){
+  if(!metas.length)return null;
+  const n=semAcento(nome).trim();
+  if(!n)return metas.length===1?metas[0]:null;
+  return metas.find(m=>semAcento(m.nome)===n)||metas.find(m=>semAcento(m.nome).includes(n)||n.includes(semAcento(m.nome)))||null;
+}
+
+/* ---------- chat ---------- */
+function chips(lista,box){for(const t of lista){const b=el('button','',t);b.type='button';b.onclick=()=>{location.hash='chat';ir('chat');enviar(t)};box.append(b)}}
+function boasVindas(){
+  const w=el('div','welcome');
+  w.append(el('h2','','Como foi o seu dia com o dinheiro?'));
+  w.append(el('p','','Escreva do seu jeito, como numa conversa. Eu entendo o valor, a categoria e a data, e você confere antes de salvar.'));
+  const c=el('div','chips');chips(EXEMPLOS,c);w.append(c);
+  w.append(el('p','sub','Também cuido das suas metas:'));
+  const c2=el('div','chips');chips(EX_METAS.slice(0,3),c2);w.append(c2);
+  return w;
+}
+function linhas(c,pares){const dl=el('dl');for(const[k,v]of pares)dl.append(el('dt','',k),el('dd','',v));c.append(dl)}
+function cartao(m,i){
+  const k=m.k||'tx',d=m.d;
+  const c=el('div','conf '+(k==='tx'?d.tipo:k));
+  if(k==='tx'){
+    c.append(el('p','k',d.tipo==='receita'?'Receita':'Despesa'),el('p','v',brl(d.valor)));
+    linhas(c,[['Descrição',d.descricao],['Categoria',d.categoria],['Data',dBR(d.data)]]);
+  }else if(k==='meta'){
+    c.append(el('p','k','Nova meta'),el('p','v',brl(d.alvo)));
+    const pm=porMes({alvo:d.alvo,guardado:0,prazo:d.prazo});
+    const p=[['Meta',d.nome],['Prazo',d.prazo?dBR(d.prazo):'Sem prazo']];
+    if(pm)p.push(['Por mês',`cerca de ${brl(pm.valor)} (${pm.meses} ${pm.meses>1?'meses':'mês'})`]);
+    linhas(c,p);
+  }else if(k==='aporte'){
+    const mt=metas.find(x=>x.id===d.metaId);
+    c.append(el('p','k','Guardar para a meta'),el('p','v',brl(d.valor)));
+    const p=[['Meta',mt?.nome||d.metaNome||'—'],['Data',dBR(d.data)]];
+    const dep=d.depois??(mt?(Number(mt.guardado)||0)+d.valor:null);
+    if(dep!=null&&mt)p.push(['Depois disso',`${brl(dep)} de ${brl(mt.alvo)}`]);
+    linhas(c,p);
+  }else if(k==='limite'){
+    c.append(el('p','k',d.valor>0?'Limite mensal de gastos':'Remover limite'),el('p','v',d.valor>0?brl(d.valor):d.categoria));
+    const p=[['Categoria',d.categoria],['Gasto neste mês',brl(d.gasto??gastoCat(d.categoria,hoje().slice(0,7)))]];
+    const at=d.atual!==undefined?d.atual:limites[d.categoria];
+    if(at)p.push(['Limite anterior',brl(at)]);
+    linhas(c,p);
+  }
+  if(m.st==='pendente'||m.st==='salvando'){
+    const r=el('div','acts'),ok=el('button','pri',m.st==='salvando'?'Salvando…':'Confirmar'),co=el('button','sec','Corrigir'),ca=el('button','lnk','Descartar');
+    for(const b of[ok,co,ca]){b.type='button';b.disabled=m.st==='salvando'}
+    ok.onclick=()=>confirmar(i);co.onclick=()=>corrigir(i);
+    ca.onclick=()=>{m.st='cancelado';st.msgs.push({r:'a',t:'Tudo bem, descartei.'});renderChat()};
+    r.append(ok,co,ca);c.append(r);
+  }else c.append(el('p',m.st==='salvo'?'stt':'stt x',m.st==='salvo'?'✓ Salvo':'Descartado'));
+  return c;
+}
+function renderChat(){
+  const box=$('msgs');box.replaceChildren();
+  if(!st.msgs.length)box.append(boasVindas());
+  st.msgs.forEach((m,i)=>box.append(m.r==='card'?cartao(m,i):el('p','b '+m.r+(m.alerta?' alerta':''),m.t)));
+  if(ocupado)box.append(el('p','b a typing','Entendendo…'));
+  $('env').disabled=ocupado;
+  if(st.view==='chat')rolar();
+}
+$('comp').addEventListener('submit',e=>{e.preventDefault();enviar($('inp').value)});
+
+async function enviar(texto){
+  texto=String(texto||'').trim();if(!texto||ocupado)return;
+  if(ouvindo&&dict)dict.stop().catch(()=>{});
+  for(const m of st.msgs)if(m.r==='card'&&m.st==='pendente')m.st='cancelado';
+  st.msgs.push({r:'u',t:texto});st.ctx.push({r:'u',t:texto});st.ctx=st.ctx.slice(-8);
+  $('inp').value='';base='';ocupado=true;renderChat();
+  let res;
+  if(sample){
+    try{res=await viaIA()}catch(e){
+      if(e?.code==='not_granted'){sample=null;$('modo').hidden=false}
+      else if(e?.code==='rate_limited')toast('A IA está ocupada. Usei o modo simples desta vez.');
+      res=local();
+    }
+  }else res=local();
+  ocupado=false;tratar(res);renderChat();
+}
+function perguntar(q){st.msgs.push({r:'a',t:q});st.ctx.push({r:'a',t:q})}
+function cartaoNovo(txt,k,d){st.msgs.push({r:'a',t:txt||'Confere para mim?'},{r:'card',k,d,st:'pendente'});st.ctx=[]}
+function tratar(res){
+  let sts=res?.status;const txt=String(res?.resposta||'').trim();
+  if(sts==='ok')sts='transacao';
+  if(sts==='transacao'){
+    const tipo=res.tipo==='receita'?'receita':'despesa',valor=num(res.valor);
+    const d={tipo,valor,descricao:cap(String(res.descricao||'').trim().slice(0,60)),categoria:CATS.includes(res.categoria)?res.categoria:(tipo==='receita'?'Renda':'Outros'),data:okData(res.data)?res.data:hoje()};
+    if(!(d.valor>0))return perguntar('Qual foi o valor?');
+    if(!d.descricao)return perguntar(tipo==='receita'?'De onde veio esse dinheiro?':'Em que foi esse gasto?');
+    cartaoNovo(txt||'Anotei assim. Confere para mim?','tx',d);
+  }else if(sts==='meta'){
+    const d={nome:cap(String(res.nome||'').trim().slice(0,50)),alvo:num(res.alvo??res.valor),prazo:okData(res.prazo)?res.prazo:''};
+    if(!d.nome)return perguntar('Para que você quer juntar esse dinheiro?');
+    if(!(d.alvo>0))return perguntar('Quanto você quer juntar no total?');
+    cartaoNovo(txt||'Que ótimo objetivo! Confere a meta:','meta',d);
+  }else if(sts==='aporte'){
+    if(!metas.length){st.msgs.push({r:'a',t:'Você ainda não tem metas. Que tal criar uma? Por exemplo: "quero juntar 3000 para uma viagem até julho".'});st.ctx=[];return}
+    const mt=acharMeta(res.meta),valor=num(res.valor);
+    if(!mt)return perguntar('Para qual meta é esse valor? Suas metas: '+metas.map(m=>m.nome).join(', ')+'.');
+    if(!(valor>0))return perguntar('Quanto você guardou?');
+    cartaoNovo(txt||'Muito bem! Confere:','aporte',{metaId:mt.id,metaNome:mt.nome,valor,data:okData(res.data)?res.data:hoje(),depois:r2((Number(mt.guardado)||0)+valor)});
+  }else if(sts==='limite'){
+    const cat=CATS_G.includes(res.categoria)?res.categoria:null,valor=num(res.valor);
+    if(!cat)return perguntar('Para qual categoria? Por exemplo: Alimentação, Transporte ou Lazer.');
+    if(!(valor>=0)||isNaN(valor))return perguntar('Qual o valor máximo por mês?');
+    if(valor===0&&!limites[cat]){st.msgs.push({r:'a',t:`${cat} não tem limite definido.`});st.ctx=[];return}
+    cartaoNovo(txt||'Confere o limite:','limite',{categoria:cat,valor,gasto:gastoCat(cat,hoje().slice(0,7)),atual:limites[cat]||0});
+  }else if(sts==='perguntar')perguntar(txt||'Pode me contar um pouco mais?');
+  else{st.msgs.push({r:'a',t:txt||'Para registrar, é só escrever algo como "gastei 45 no mercado" ou "recebi 2500 de salário".'});st.ctx=[]}
+}
+
+function contexto(){
+  const ym=hoje().slice(0,7);
+  const ms=metas.length?metas.map(m=>`- ${m.nome}: meta ${brl(m.alvo)}, guardado ${brl(m.guardado)}, falta ${brl(Math.max(0,m.alvo-m.guardado))}, prazo ${m.prazo?dBR(m.prazo):'sem prazo'}`).join('\n'):'- nenhuma';
+  const ls=Object.keys(limites).length?Object.entries(limites).map(([c,v])=>`- ${c}: gasto ${brl(gastoCat(c,ym))} de ${brl(v)}`).join('\n'):'- nenhum';
+  const por={};let rec=0,des=0;
+  for(const x of tx)if(String(x.data||'').startsWith(ym)){const v=Number(x.valor)||0;if(x.tipo==='receita')rec+=v;else{des+=v;por[x.categoria]=(por[x.categoria]||0)+v}}
+  const gs=Object.entries(por).map(([c,v])=>`${c} ${brl(v)}`).join('; ')||'nenhum';
+  return `Metas do usuário:\n${ms}\nLimites mensais:\n${ls}\nMês atual: receitas ${brl(rec)}, despesas ${brl(des)}. Gastos por categoria: ${gs}.`;
+}
+async function viaIA(){
+  const h=hoje();
+  const conv=st.ctx.map(x=>(x.r==='u'?'Usuário: ':'Assistente: ')+x.t).join('\n');
+  const p=`Você é o assistente do app "Conversa Financeira", que ajuda iniciantes a organizar o dinheiro. Fale português do Brasil, com tom simples, acolhedor e educativo, sem jargões.
+Hoje é ${h} (AAAA-MM-DD). Ontem foi ${somaDias(h,-1)}. Anteontem foi ${somaDias(h,-2)}.
+
+Dados atuais do usuário (use para responder perguntas e para achar o nome da meta):
+${contexto()}
+
+Leia a conversa e decida o tipo de pedido (status):
+1. "transacao": um gasto ou uma receita. Campos: tipo ("despesa" ou "receita"; recebi, ganhei, salário, entrou = receita), valor, descricao (curta, inicial maiúscula, ex.: "Mercado", "Conta de luz"), categoria (exatamente uma de: ${CATS.join(', ')}; receitas usam "Renda"), data.
+2. "meta": quer criar um objetivo de juntar dinheiro (ex.: "quero juntar 3000 para uma viagem até julho"). Campos: nome (curto, inicial maiúscula, ex.: "Viagem"), alvo (valor total), prazo (AAAA-MM-DD; mês citado sem dia = último dia desse mês; mês que já passou neste ano = do ano que vem; sem prazo = null).
+3. "aporte": guardou ou separou dinheiro para uma meta existente (ex.: "guardei 200 para a viagem"). Campos: meta (nome exato de uma meta listada acima; se só houver uma e não for dito, use ela), valor, data. Guardar dinheiro NÃO é despesa.
+4. "limite": quer definir um limite mensal de gastos para uma categoria (ex.: "quero gastar no máximo 800 com alimentação"). Campos: categoria (uma de: ${CATS.filter(c=>c!=='Renda').join(', ')}), valor (0 se quiser remover o limite).
+5. "perguntar": falta informação essencial (valor, do que se trata, qual meta). Escreva em "resposta" uma pergunta curta e gentil.
+6. "conversa": dúvidas e outros assuntos. Responda em "resposta" em até três frases, usando os dados acima quando a pergunta for sobre metas, limites ou gastos (ex.: quanto falta, quanto guardar por mês). Pode dar dicas simples de organização, mas nunca recomende investimentos, produtos financeiros ou empréstimos.
+Regras gerais: valores em número com ponto decimal ("18,90" = 18.9; "2.500" ou "2500" = 2500). Datas em AAAA-MM-DD; sem data, use hoje. Nos status 1 a 4, "resposta" é uma frase curta e simpática pedindo para conferir.
+Responda somente com JSON, sem texto fora dele, neste formato (campos que não se aplicam = null):
+{"status":"...","resposta":"...","tipo":null,"valor":null,"descricao":null,"categoria":null,"data":null,"nome":null,"alvo":null,"prazo":null,"meta":null}
+
+Conversa:
+${conv}`;
+  return await sample.json(p,{modelTier:'quick',cache:false});
+}
+
+const STOP=new Set('gastei gasto paguei pago comprei compra recebi ganhei de do da dos das no na nos nas em com um uma o a os as reais real conto contos hoje ontem anteontem foi pra para por e r agora'.split(' '));
+const KW=[['Alimentação',/mercado|supermerc|padaria|restaurante|lanche|ifood|almo[cç]o|jantar|caf[eé]|pizza|feira|a[cç]ougue|hortifruti/],['Moradia',/aluguel|\bluz\b|energia|[aá]gua|condom[ií]nio|\bg[aá]s\b|iptu|internet/],['Transporte',/uber|[oô]nibus|metr[oô]|gasolina|combust|estacion|ped[aá]gio|passagem|t[aá]xi|trem/],['Saúde',/farm[aá]cia|rem[eé]dio|m[eé]dico|consulta|exame|dentista|plano de sa/],['Educação',/curso|escola|faculdade|livro|mensalidade/],['Lazer',/cinema|show|\bbar\b|viagem|passeio|jogo|teatro/],['Assinaturas',/netflix|spotify|assinatura|streaming|prime|disney|globoplay/],['Compras',/roupa|loja|shopping|sapato|t[eê]nis|presente|eletr/]];
+const MESES_SA=MESES.map(semAcento);
+function trecho(t,re){const sa=semAcento(t),m=sa.match(re);if(!m||!m[1])return'';const i=m.index+m[0].lastIndexOf(m[1]);return t.slice(i,i+m[1].length).trim()}
+function prazoDe(t){
+  const m=semAcento(t).match(/ate (?:o (?:fim|final) de )?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?: de (\d{4}))?/);
+  if(!m)return'';const mi=MESES_SA.indexOf(m[1])+1,[y,cm]=hoje().split('-').map(Number);
+  return isoOf(new Date(m[2]?Number(m[2]):(mi<cm?y+1:y),mi,0));
+}
+function resumoMetas(){
+  if(!metas.length)return'Você ainda não tem metas. Experimente: "quero juntar 3000 para uma viagem até julho".';
+  return metas.map(m=>{const f=Math.max(0,(m.alvo||0)-(m.guardado||0)),pm=porMes(m);return f?`${m.nome}: faltam ${brl(f)}`+(pm?` (cerca de ${brl(pm.valor)} por mês)`:''):`${m.nome}: meta alcançada!`}).join('\n');
+}
+function local(){
+  const us=st.ctx.filter(x=>x.r==='u').map(x=>x.t);
+  const t=us.join(' ').toLowerCase(),sa=semAcento(t),ultimo=(us[us.length-1]||'').trim();
+  const mv=t.match(/\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?/),v=mv?num(mv[0]):NaN;
+  if(/quanto falta|como (?:esta|estao) (?:a |as )?(?:minha|minhas) meta/.test(sa))return{status:'conversa',resposta:resumoMetas()};
+  if(/no maximo|limite/.test(sa)){
+    let cat=CATS_G.find(c=>sa.includes(semAcento(c)));
+    if(!cat)for(const[c,re]of KW)if(re.test(t)){cat=c;break}
+    return{status:'limite',categoria:cat||null,valor:/tirar|remover|sem limite/.test(sa)?0:v};
+  }
+  if(/juntar|economizar|poupar|meta de|nova meta/.test(sa)){
+    let nome=trecho(t,/(?:para|pra) (?:a |o |uma |um |minha |meu )?(.+?)(?: ate .*)?$/);
+    if(!nome&&us.length>1&&!/\d/.test(ultimo))nome=ultimo;
+    return{status:'meta',nome:cap(nome),alvo:v,prazo:prazoDe(t)};
+  }
+  if(/guardei|separei|guardar|poupei|economizei/.test(sa)){
+    let meta=trecho(t,/(?:para|pra|na|no) (?:a |o |minha |meu )?([^\d]+?)\s*$/);
+    if(!meta&&us.length>1&&!/\d/.test(ultimo))meta=ultimo;
+    let data=hoje();if(/anteontem/.test(sa))data=somaDias(data,-2);else if(/ontem/.test(sa))data=somaDias(data,-1);
+    return{status:'aporte',meta,valor:v,data};
+  }
+  const m=t.match(/\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?/);
+  const valor=m?num(m[0]):NaN;
+  const receita=/receb|ganhei|sal[aá]rio|entrou|freela/.test(t);
+  let data=hoje();if(/anteontem/.test(t))data=somaDias(data,-2);else if(/ontem/.test(t))data=somaDias(data,-1);
+  const desc=(m?t.replace(m[0],' '):t).replace(/r\$/g,' ').split(/[^a-zà-ÿ]+/).filter(w=>w&&!STOP.has(w)).join(' ');
+  if(!(valor>0))return{status:'perguntar',resposta:'Qual foi o valor?'};
+  if(!desc)return{status:'perguntar',resposta:receita?'De onde veio esse dinheiro?':'Em que foi esse gasto?'};
+  let cat=receita?'Renda':'Outros';if(!receita)for(const[c,re]of KW)if(re.test(t)){cat=c;break}
+  return{status:'transacao',resposta:'Anotei assim. Confere para mim?',tipo:receita?'receita':'despesa',valor,descricao:/^(luz|[aá]gua|g[aá]s|internet|telefone|celular)$/.test(desc)?'Conta de '+desc:desc,categoria:cat,data};
+}
+
+/* ---------- gravação ---------- */
+function falhou(e,t){toast(e?.code==='quota_exceeded'?'O espaço de dados está cheio.':t||'Não consegui salvar. Tente de novo.')}
+function semDados(){if(!col){toast('Ainda não consigo salvar: seus dados não estão disponíveis.');return true}return false}
+async function salvarTx(d,id,criado){
+  if(semDados())return null;
+  const ref=id?col.doc(id):col.doc();
+  const body={id:ref.id,usuario:uid,tipo:d.tipo,valor:d.valor,descricao:d.descricao,categoria:d.categoria,data:d.data,criado_em:criado||new Date().toISOString()};
+  try{await ref.set(body);return ref.id}catch(e){falhou(e);return null}
+}
+async function salvarMeta(d,id){
+  if(semDados())return false;
+  const old=id?metas.find(x=>x.id===id):null,ref=id?colM.doc(id):colM.doc();
+  const body={id:ref.id,usuario:uid,nome:d.nome,alvo:d.alvo,prazo:d.prazo||'',guardado:d.guardado??old?.guardado??0,aportes:old?.aportes?[...old.aportes]:[],criado_em:old?.criado_em||new Date().toISOString()};
+  try{await ref.set(body);return true}catch(e){falhou(e);return false}
+}
+async function aportar(metaId,valor,data){
+  if(semDados())return null;
+  const mt=metas.find(x=>x.id===metaId);if(!mt){toast('Não encontrei essa meta.');return null}
+  const guardado=r2((Number(mt.guardado)||0)+valor);
+  const body={...mt,guardado,aportes:[...(mt.aportes||[]),{valor,data}].slice(-200)};
+  try{await colM.doc(metaId).set(body);return body}catch(e){falhou(e);return null}
+}
+async function salvarLimite(cat,valor){
+  if(semDados())return false;
+  const ref=colL.doc(slug(cat));
+  try{if(valor>0)await ref.set({categoria:cat,valor,atualizado_em:new Date().toISOString()});else await ref.delete();return true}catch(e){falhou(e);return false}
+}
+function alertaLimite(d,id){
+  if(d.tipo!=='despesa'||!limites[d.categoria])return;
+  const l=limites[d.categoria],g=gastoCat(d.categoria,d.data.slice(0,7),id)+d.valor,p=Math.round(g/l*100);
+  if(p>=100)st.msgs.push({r:'a',alerta:1,t:`Atenção: com esse gasto, ${d.categoria} passou do limite do mês (${brl(g)} de ${brl(l)}).`});
+  else if(p>=80)st.msgs.push({r:'a',alerta:1,t:`Fique de olho: você já usou ${p}% do limite de ${d.categoria} (${brl(g)} de ${brl(l)}).`});
+}
+async function confirmar(i){
+  const m=st.msgs[i];if(!m||m.st!=='pendente')return;
+  const k=m.k||'tx',d=m.d;
+  m.st='salvando';renderChat();
+  let msg='';
+  if(k==='tx'){const id=await salvarTx(d);if(id){msg=(d.tipo==='receita'?'Receita registrada!':'Gasto registrado!')+' Já aparece no Painel e no Extrato.';m.st='salvo';st.msgs.push({r:'a',t:msg});alertaLimite(d,id)}}
+  else if(k==='meta'){if(await salvarMeta({...d,guardado:0})){m.st='salvo';const pm=porMes({alvo:d.alvo,guardado:0,prazo:d.prazo});st.msgs.push({r:'a',t:`Meta criada! ${pm?`Guardando cerca de ${brl(pm.valor)} por mês, você chega lá no prazo. `:''}Quando separar um dinheiro, me conte: "guardei 100 para ${d.nome.toLowerCase()}".`})}}
+  else if(k==='aporte'){const b=await aportar(d.metaId,d.valor,d.data);if(b){m.st='salvo';const f=Math.max(0,b.alvo-b.guardado);st.msgs.push({r:'a',t:f>0?`Guardado! Agora são ${brl(b.guardado)} de ${brl(b.alvo)}. Faltam ${brl(f)}.`:`Parabéns, você alcançou a meta ${b.nome}!`})}}
+  else if(k==='limite'){if(await salvarLimite(d.categoria,d.valor)){m.st='salvo';st.msgs.push({r:'a',t:d.valor>0?`Limite de ${d.categoria} definido em ${brl(d.valor)} por mês. Eu aviso quando você chegar perto.`:`Limite de ${d.categoria} removido.`})}}
+  if(m.st==='salvando')m.st='pendente';
+  renderChat();
+}
+
+/* ---------- correção e diálogos ---------- */
+for(const c of CATS){$('eCat').append(new Option(c,c));$('fCat').append(new Option(c,c))}
+for(const c of CATS_G)$('lCat').append(new Option(c,c));
+function corrigir(i){
+  const m=st.msgs[i];if(!m)return;const k=m.k||'tx';
+  if(k==='tx')abrirEdit({draft:i});
+  else if(k==='meta')abrirMeta({draft:i});
+  else if(k==='aporte')abrirAporte({draft:i});
+  else abrirLim({draft:i});
+}
+function abrirEdit(alvo){
+  editAlvo=alvo;
+  const d=alvo.id!=null?tx.find(x=>x.id===alvo.id):st.msgs[alvo.draft]?.d;if(!d)return;
+  $('eTit').textContent=alvo.id!=null?'Editar lançamento':'Corrigir lançamento';
+  $('eTipo').value=d.tipo;$('eValor').value=brlIn(d.valor);
+  $('eDesc').value=d.descricao||'';$('eCat').value=CATS.includes(d.categoria)?d.categoria:'Outros';$('eData').value=okData(d.data)?d.data:hoje();
+  $('eErr').textContent='';$('eOk').disabled=false;$('dEdit').showModal();
+}
+$('fEdit').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const d={tipo:$('eTipo').value,valor:num($('eValor').value),descricao:cap($('eDesc').value.trim()),categoria:$('eCat').value,data:$('eData').value};
+  if(!(d.valor>0))return $('eErr').textContent='Informe um valor maior que zero.';
+  if(!d.descricao)return $('eErr').textContent='Escreva uma descrição curta.';
+  if(!okData(d.data))return $('eErr').textContent='Escolha uma data.';
+  const a=editAlvo;
+  if(a.id!=null){
+    $('eOk').disabled=true;const old=tx.find(x=>x.id===a.id);
+    const ok=await salvarTx(d,a.id,old?.criado_em);$('eOk').disabled=false;
+    if(ok){$('dEdit').close();toast('Lançamento atualizado.')}
+  }else{const m=st.msgs[a.draft];if(!m)return;m.d=d;$('dEdit').close();confirmar(a.draft)}
+});
+
+function abrirMeta(alvo){
+  metaAlvo=alvo||{};
+  const d=metaAlvo.id!=null?metas.find(x=>x.id===metaAlvo.id):metaAlvo.draft!=null?st.msgs[metaAlvo.draft]?.d:null;
+  $('mtTit').textContent=metaAlvo.id!=null?'Editar meta':metaAlvo.draft!=null?'Corrigir meta':'Nova meta';
+  $('mNome').value=d?.nome||'';$('mAlvo').value=d?brlIn(d.alvo):'';$('mPrazo').value=okData(d?.prazo)?d.prazo:'';
+  $('mGuardBox').hidden=metaAlvo.id==null;$('mGuard').value=metaAlvo.id!=null?brlIn(d?.guardado):'';
+  $('mErr').textContent='';$('mOk').disabled=false;$('dMeta').showModal();
+}
+$('novaMeta').onclick=()=>abrirMeta({});
+$('fMeta').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const d={nome:cap($('mNome').value.trim()),alvo:num($('mAlvo').value),prazo:$('mPrazo').value};
+  if(!d.nome)return $('mErr').textContent='Dê um nome para a meta.';
+  if(!(d.alvo>0))return $('mErr').textContent='Informe o valor da meta.';
+  if(d.prazo&&!okData(d.prazo))return $('mErr').textContent='Escolha uma data válida ou deixe sem prazo.';
+  const a=metaAlvo;
+  if(a.draft!=null){const m=st.msgs[a.draft];if(!m)return;m.d=d;$('dMeta').close();confirmar(a.draft);return}
+  if(a.id!=null){const g=num($('mGuard').value||'0');if(!(g>=0))return $('mErr').textContent='Informe quanto já foi guardado.';d.guardado=g}
+  else d.guardado=0;
+  $('mOk').disabled=true;const ok=await salvarMeta(d,a.id);$('mOk').disabled=false;
+  if(ok){$('dMeta').close();toast(a.id!=null?'Meta atualizada.':'Meta criada!')}
+});
+
+let aporteAlvo=null;
+function abrirAporte(alvo){
+  aporteAlvo=alvo||{};
+  if(!metas.length){toast('Crie uma meta primeiro.');return}
+  $('aMeta').replaceChildren(...metas.map(m=>new Option(m.nome,m.id)));
+  const d=aporteAlvo.draft!=null?st.msgs[aporteAlvo.draft]?.d:null;
+  $('aMeta').value=d?.metaId||aporteAlvo.metaId||metas[0].id;
+  $('aValor').value=d?brlIn(d.valor):'';$('aData').value=okData(d?.data)?d.data:hoje();
+  $('aErr').textContent='';$('aOk').disabled=false;$('dAporte').showModal();
+}
+$('fAporte').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const metaId=$('aMeta').value,valor=num($('aValor').value),data=$('aData').value;
+  if(!(valor>0))return $('aErr').textContent='Informe um valor maior que zero.';
+  if(!okData(data))return $('aErr').textContent='Escolha uma data.';
+  const a=aporteAlvo;
+  if(a.draft!=null){const m=st.msgs[a.draft];if(!m)return;const mt=metas.find(x=>x.id===metaId);m.d={metaId,metaNome:mt?.nome,valor,data,depois:r2((Number(mt?.guardado)||0)+valor)};$('dAporte').close();confirmar(a.draft);return}
+  $('aOk').disabled=true;const b=await aportar(metaId,valor,data);$('aOk').disabled=false;
+  if(b){$('dAporte').close();toast(b.guardado>=b.alvo?`Meta ${b.nome} alcançada!`:`Guardado! Faltam ${brl(b.alvo-b.guardado)}.`)}
+});
+
+let limAlvo=null;
+function abrirLim(alvo){
+  limAlvo=alvo||{};
+  const d=limAlvo.draft!=null?st.msgs[limAlvo.draft]?.d:null;
+  const cat=d?.categoria||limAlvo.cat||CATS_G.find(c=>!limites[c])||CATS_G[0];
+  $('lCat').value=cat;$('lValor').value=d?(d.valor>0?brlIn(d.valor):''):limites[cat]?brlIn(limites[cat]):'';
+  $('lDel').hidden=!limites[cat]||limAlvo.draft!=null;
+  $('lErr').textContent='';$('lOk').disabled=false;$('dLim').showModal();
+}
+$('lCat').addEventListener('change',()=>{const c=$('lCat').value;if(limAlvo?.draft==null){$('lValor').value=limites[c]?brlIn(limites[c]):'';$('lDel').hidden=!limites[c]}});
+$('novoLim').onclick=()=>abrirLim({});
+$('fLim').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const categoria=$('lCat').value,valor=num($('lValor').value);
+  if(!(valor>0))return $('lErr').textContent='Informe um valor maior que zero.';
+  const a=limAlvo;
+  if(a.draft!=null){const m=st.msgs[a.draft];if(!m)return;m.d={categoria,valor,gasto:gastoCat(categoria,hoje().slice(0,7)),atual:limites[categoria]||0};$('dLim').close();confirmar(a.draft);return}
+  $('lOk').disabled=true;const ok=await salvarLimite(categoria,valor);$('lOk').disabled=false;
+  if(ok){$('dLim').close();toast('Limite salvo.')}
+});
+$('lDel').onclick=async()=>{const c=$('lCat').value;if(await salvarLimite(c,0)){$('dLim').close();toast(`Limite de ${c} removido.`)}};
+
+function abrirDel(tipo,id){
+  if(tipo==='tx'){const d=tx.find(x=>x.id===id);if(!d)return;$('delTit').textContent='Excluir lançamento?';$('delTxt').textContent=`${d.descricao} · ${brl(d.valor)} · ${dBR(d.data)}. Essa ação não pode ser desfeita.`}
+  else{const d=metas.find(x=>x.id===id);if(!d)return;$('delTit').textContent='Excluir meta?';$('delTxt').textContent=`${d.nome} · ${brl(d.guardado)} guardados de ${brl(d.alvo)}. O histórico desta meta será apagado. Seus lançamentos não mudam.`}
+  delAlvo={tipo,id};$('delSim').disabled=false;$('dDel').showModal();
+}
+$('delSim').onclick=async()=>{
+  if(!col||!delAlvo)return;$('delSim').disabled=true;
+  try{await(delAlvo.tipo==='tx'?col:colM).doc(delAlvo.id).delete();$('dDel').close();toast(delAlvo.tipo==='tx'?'Lançamento excluído.':'Meta excluída.')}
+  catch{$('delSim').disabled=false;toast('Não consegui excluir. Tente de novo.')}
+};
+
+/* ---------- painel, metas e extrato ---------- */
+const doMes=()=>tx.filter(x=>String(x.data||'').startsWith(st.mes));
+function renderDados(){
+  for(const s of document.querySelectorAll('.mesTxt'))s.textContent=mesTxt(st.mes);
+  renderPainel();renderMetas();renderExtrato();
+}
+function renderPainel(){
+  const l=doMes();let r=0,d=0;const por={};
+  for(const x of l){const v=Number(x.valor)||0;if(x.tipo==='receita')r+=v;else{d+=v;por[x.categoria]=(por[x.categoria]||0)+v}}
+  const s=r-d;
+  $('tRec').textContent=brl(r);$('tDesp').textContent=brl(d);$('tSaldo').textContent=brl(s);
+  const g=metas.reduce((a,m)=>a+(m.aportes||[]).filter(x=>String(x.data).startsWith(st.mes)).reduce((b,x)=>b+(Number(x.valor)||0),0),0);
+  $('tGuard').hidden=!g;$('tGuard').textContent=`Você guardou ${brl(g)} para suas metas neste mês.`;
+  $('pTit').textContent=!carregado&&col?'Carregando seus lançamentos…':!l.length?'Nenhum lançamento neste mês ainda':s>=0?`Sobraram ${brl(s)} até agora`:`Os gastos passaram as receitas em ${brl(-s)}`;
+  const box=$('bars');box.replaceChildren();
+  for(const c of Object.keys(limites))if(!(c in por))por[c]=0;
+  const ent=Object.entries(por).sort((a,b)=>b[1]-a[1]);
+  if(!ent.length){const v=el('div','vazio','Quando você registrar gastos, eles aparecem aqui separados por categoria.');const b=el('button','','Registrar pelo chat');b.type='button';b.onclick=()=>{location.hash='chat'};v.append(el('br'),b);box.append(v);return}
+  const max=Math.max(...ent.map(([c,v])=>Math.max(v,limites[c]||0)),1);
+  for(const[c,v]of ent){
+    const lim=limites[c],nv=lim?nivel(v,lim):'';
+    const row=el('div','bar'),top=el('div','top'),vl=el('span');
+    vl.append(el('strong','',brl(v)),el('em','',d?` · ${Math.round(v/d*100)}%`:''));top.append(el('span','',c),vl);
+    const tr=el('div','track'),i=el('i',nv);i.style.width=Math.max(v?2:0,v/max*100)+'%';tr.append(i);
+    row.append(top,tr);
+    if(lim)row.append(el('span','lim '+nv,`Limite ${brl(lim)} · ${nv==='passou'?`passou ${brl(v-lim)}`:`restam ${brl(lim-v)}`}`));
+    box.append(row);
+  }
+}
+function renderMetas(){
+  const ym=hoje().slice(0,7);
+  const tot=metas.reduce((a,m)=>a+(Number(m.guardado)||0),0);
+  $('mTit').textContent=!metas.length?'Defina um objetivo e acompanhe cada passo':`Você já guardou ${brl(tot)} para ${metas.length>1?`suas ${metas.length} metas`:'sua meta'}`;
+  const lm=$('listaMetas');lm.replaceChildren();
+  if(!metas.length)lm.append(el('div','vazio','Nenhuma meta ainda. Crie uma pelo botão acima ou pelo chat, por exemplo: "quero juntar 3000 para uma viagem até julho".'));
+  for(const m of [...metas].sort((a,b)=>String(a.criado_em).localeCompare(String(b.criado_em)))){
+    const alvo=Number(m.alvo)||0,g=Number(m.guardado)||0,p=alvo?Math.min(1,g/alvo):0,c=el('div','meta');
+    c.append(el('h4','',m.nome));
+    const n=el('p','num');n.append(el('b','',brl(g)),document.createTextNode(` de ${brl(alvo)} · ${Math.round(p*100)}%`));c.append(n);
+    const tr=el('div','track'),i=el('i','ok');i.style.width=(p*100)+'%';tr.append(i);c.append(tr);
+    const pm=porMes(m);
+    c.append(el('p',g>=alvo?'info done':'info',g>=alvo?'Meta alcançada! Parabéns.':`Faltam ${brl(alvo-g)}`+(m.prazo?` · prazo ${dBR(m.prazo)}`:'')+(pm?` · cerca de ${brl(pm.valor)} por mês`:'')+(okData(m.prazo)&&m.prazo<hoje()?' · o prazo já passou':'')));
+    const ops=el('div','ops'),bg=el('button','','Guardar'),be=el('button','','Editar'),bd=el('button','','Excluir');
+    for(const b of[bg,be,bd])b.type='button';
+    bg.onclick=()=>abrirAporte({metaId:m.id});be.onclick=()=>abrirMeta({id:m.id});bd.onclick=()=>abrirDel('meta',m.id);
+    bg.setAttribute('aria-label','Guardar dinheiro para '+m.nome);be.setAttribute('aria-label','Editar '+m.nome);bd.setAttribute('aria-label','Excluir '+m.nome);
+    ops.append(bg,be,bd);c.append(ops);lm.append(c);
+  }
+  $('limTit').textContent='Limites de gastos · '+mesTxt(ym);
+  const ll=$('listaLim');ll.replaceChildren();
+  const ent=Object.entries(limites).sort((a,b)=>CATS.indexOf(a[0])-CATS.indexOf(b[0]));
+  if(!ent.length)ll.append(el('div','vazio','Nenhum limite definido. Um limite ajuda a perceber cedo quando uma categoria está pesando no mês.'));
+  for(const[c,l]of ent){
+    const g=gastoCat(c,ym),nv=nivel(g,l),row=el('div','limrow'),top=el('div','top'),nm=el('span');
+    nm.append(el('strong','',c),document.createTextNode(` · ${brl(g)} de ${brl(l)}`));
+    const be=el('button','','Editar');be.type='button';be.onclick=()=>abrirLim({cat:c});be.setAttribute('aria-label','Editar limite de '+c);
+    top.append(nm,be);row.append(top);
+    const tr=el('div','track'),i=el('i',nv);i.style.width=Math.min(100,l?g/l*100:0)+'%';tr.append(i);row.append(tr);
+    row.append(el('span','lim '+nv,nv==='passou'?`Passou ${brl(g-l)} do limite`:nv==='quase'?`Atenção: restam só ${brl(l-g)}`:`Restam ${brl(l-g)}`));
+    ll.append(row);
+  }
+}
+function filtrados(){
+  return doMes().filter(x=>!st.filtro||x.categoria===st.filtro).sort((a,b)=>String(b.data).localeCompare(String(a.data))||String(b.criado_em).localeCompare(String(a.criado_em)));
+}
+function renderExtrato(){
+  $('fCat').value=st.filtro;
+  const box=$('lista');box.replaceChildren();
+  const l=filtrados();
+  if(!l.length){box.append(el('div','vazio',!carregado&&col?'Carregando…':st.filtro?'Nenhum lançamento nesta categoria neste mês.':'Nenhum lançamento neste mês. Que tal registrar o primeiro pelo chat?'));return}
+  let dia='';
+  for(const x of l){
+    if(x.data!==dia){dia=x.data;box.append(el('p','dia',dia===hoje()?'Hoje · '+dBR(dia):dia===somaDias(hoje(),-1)?'Ontem · '+dBR(dia):dBR(dia)))}
+    const it=el('div','item');
+    it.append(el('span','d',x.descricao||'Sem descrição'),el('span','val '+x.tipo,(x.tipo==='receita'?'+ ':'− ')+brl(x.valor)),el('span','c',`${x.categoria} · ${x.tipo==='receita'?'Receita':'Despesa'}`));
+    const ops=el('div','ops'),be=el('button','','Editar'),bd=el('button','','Excluir');
+    be.type=bd.type='button';be.onclick=()=>abrirEdit({id:x.id});bd.onclick=()=>abrirDel('tx',x.id);
+    be.setAttribute('aria-label','Editar '+(x.descricao||''));bd.setAttribute('aria-label','Excluir '+(x.descricao||''));
+    ops.append(be,bd);it.append(ops);box.append(it);
+  }
+}
+$('fCat').addEventListener('change',()=>{st.filtro=$('fCat').value;renderExtrato()});
+chips(EX_METAS,$('chipsMetas'));
+addEventListener('claude:export',e=>e.detail.setRows('#lista',filtrados().map(x=>({Data:dBR(x.data),Descrição:x.descricao,Categoria:x.categoria,Tipo:x.tipo==='receita'?'Receita':'Despesa',Valor:brl(x.valor)}))));
+
+/* ---------- conexão com dados, IA e voz ---------- */
+function assinar(){
+  const t=setTimeout(()=>{if(!carregado)status('Ainda não consegui carregar seus dados. Eles aparecem assim que a conexão responder.')},10000);
+  const erro=()=>{clearTimeout(t);carregado=true;status('Não foi possível acessar seus dados agora.');renderDados()};
+  col.onSnapshot(s=>{tx=s.docs.map(d=>d.data()).filter(Boolean);if(!s.metadata.fromCache){carregado=true;clearTimeout(t);status('')}renderDados()},erro);
+  colM.onSnapshot(s=>{metas=s.docs.map(d=>d.data()).filter(Boolean);renderDados()},erro);
+  colL.onSnapshot(s=>{const o={};for(const d of s.docs){const x=d.data();if(x&&CATS.includes(x.categoria)&&x.valor>0)o[x.categoria]=Number(x.valor)}limites=o;renderDados()},erro);
+}
+function ligarMic(){
+  $('mic').hidden=false;
+  dict.onPartial(({text})=>{$('inp').value=(base?base+' ':'')+text});
+  dict.onFinal(({text})=>{base=(base?base+' ':'')+text;$('inp').value=base});
+  dict.onState(({state})=>{ouvindo=state==='listening';$('mic').classList.toggle('on',ouvindo);$('mic').setAttribute('aria-label',ouvindo?'Parar de ouvir':'Falar o lançamento')});
+  $('mic').onclick=()=>{
+    if(ouvindo){dict.stop().catch(()=>{});return}
+    base=$('inp').value.trim();
+    dict.start().catch(e=>{if(e?.code==='not_granted')$('mic').hidden=true});
+  };
+}
+function criarLocalDB(){
+  const KEY='conversa-financeira:v1',subs=[];let store={};
+  const ler=()=>{try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{store={}}};ler();
+  const gravar=()=>{try{localStorage.setItem(KEY,JSON.stringify(store));return true}catch{return false}};
+  const novoId=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+  const notificar=()=>{for(const s of subs){const docs=Object.keys(store).filter(k=>k.startsWith(s.p+'/')&&!k.slice(s.p.length+1).includes('/')).map(k=>({id:k.split('/').pop(),exists:true,data:()=>store[k],metadata:{fromCache:false,hasPendingWrites:false}}));s.cb({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false}})}};
+  const mudar=(path,val)=>{const antes=store[path];if(val===undefined)delete store[path];else store[path]=JSON.parse(JSON.stringify(val));if(!gravar()){if(antes===undefined)delete store[path];else store[path]=antes;throw{code:'quota_exceeded'}}setTimeout(notificar)};
+  const doc=path=>({id:path.split('/').pop(),path,set:async d=>mudar(path,d),delete:async()=>mudar(path,undefined),collection:c=>col(path+'/'+c)});
+  const col=p=>({path:p,doc:id=>doc(p+'/'+(id||novoId())),onSnapshot:cb=>{subs.push({p,cb});setTimeout(notificar);return()=>{}}});
+  addEventListener('storage',e=>{if(e.key===KEY){ler();notificar()}});
+  let pode=true;try{localStorage.setItem(KEY+':t','1');localStorage.removeItem(KEY+':t')}catch{pode=false}
+  return{doc,collection:col,pode};
+}
+function modoLocal(){
+  $('modo').textContent='Versão independente: seus dados ficam salvos só neste navegador e a IA não está disponível aqui, então uso regras simples para entender as frases.';
+  $('modo').hidden=false;
+  const db=criarLocalDB();
+  if(!db.pode){status('Este navegador não permite salvar dados (talvez esteja em modo anônimo). O app funciona, mas os lançamentos somem ao fechar.')}
+  uid='local';const raiz='data/users/local';
+  col=db.collection(raiz);colM=db.doc(raiz+'/lists').collection('metas');colL=db.doc(raiz+'/lists').collection('limites');
+  renderDados();assinar();
+}
+async function conectar(){
+  const C=window.claude;
+  if(!C?.use){modoLocal();return}
+  C.use('sample').then(s=>{sample=s;$('modo').hidden=!!s}).catch(()=>{$('modo').hidden=false});
+  C.use('dictation').then(d=>{if(d){dict=d;ligarMic()}}).catch(()=>{});
+  try{
+    const u=await C.use('user');
+    uid=u?await u.id():null;
+    if(u)u.me().then(p=>{const n=String(p?.name||'').trim().split(/\s+/)[0];if(n)$('ola').textContent=`Olá, ${n}! Conte o que você gastou ou recebeu.`}).catch(()=>{});
+    const db=await C.use('db');
+    if(!db||!uid){status('Entre com sua conta do Claude para salvar e ver seus lançamentos.');renderDados();return}
+    const raiz='data/users/'+uid;
+    col=db.collection(raiz);
+    colM=db.doc(raiz+'/lists').collection('metas');
+    colL=db.doc(raiz+'/lists').collection('limites');
+    renderDados();assinar();
+  }catch{status('Não foi possível conectar aos seus dados agora.')}
+}
+
+function start(data){
+  if(data&&Array.isArray(data.msgs))Object.assign(st,data);
+  for(const m of st.msgs)if(m.st==='salvando')m.st='pendente';
+  $('inp').value=st.draft||'';
+  renderChat();renderDados();
+  ir(location.hash.slice(1)||st.view);
+  window.claude?.hot?.snapshot?.(()=>({...st,draft:$('inp').value}));
+  conectar();
+}
+const H=window.claude?.hot;
+H?.ready?H.ready(start):start(H?.data??{});
+}
+</script>
+</body>
+</html>
